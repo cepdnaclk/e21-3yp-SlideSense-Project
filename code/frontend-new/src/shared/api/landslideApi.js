@@ -1,4 +1,4 @@
-const DEFAULT_PAGE_LIMIT = 200;
+const DEFAULT_PAGE_LIMIT = 2000;
 
 function toNumber(value, fallback = 0) {
   const parsed = Number(value);

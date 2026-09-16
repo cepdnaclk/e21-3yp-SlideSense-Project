@@ -58,7 +58,7 @@ function MetricLineChart({ probe, metric, selectedDate }) {
 			
 			return {
 				label: `${paddedHour}:00`,
-				value: val !== null ? Math.round(val) : null
+				value: val !== null ? Number(val.toFixed(2)) : null
 			};
 		});
 	}, [probe?.history, metric, selectedDate]);
@@ -66,7 +66,17 @@ function MetricLineChart({ probe, metric, selectedDate }) {
 	const plotWidth = SVG_WIDTH - MARGIN.left - MARGIN.right;
 	const plotHeight = SVG_HEIGHT - MARGIN.top - MARGIN.bottom;
 	const pointGap = series.length > 1 ? plotWidth / (series.length - 1) : 0;
-	const chartMax = metric.maxValue;
+	const chartMax = useMemo(() => {
+		const maxDataVal = Math.max(...series.map(entry => entry.value || 0));
+		if (maxDataVal === 0) return metric.maxValue || 10;
+		// Add 20% headroom and round up to a nice number
+		let dynamicMax = Math.ceil(maxDataVal * 1.2);
+		if (metric.key === 'moisture') {
+			return Math.min(100, Math.max(10, dynamicMax));
+		}
+		return dynamicMax;
+	}, [series, metric]);
+
 	const yTicks = getTickValues(chartMax);
 	const chartScale = plotHeight / chartMax;
 
@@ -126,7 +136,7 @@ function MetricLineChart({ probe, metric, selectedDate }) {
 									strokeWidth="1"
 								/>
 								<text x={MARGIN.left - 8} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">
-									{Math.round(tick)}
+									{tick % 1 !== 0 ? tick.toFixed(1) : tick}
 								</text>
 							</g>
 						);

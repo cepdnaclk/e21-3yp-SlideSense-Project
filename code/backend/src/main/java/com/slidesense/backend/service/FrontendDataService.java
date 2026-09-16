@@ -65,7 +65,7 @@ public class FrontendDataService {
                     0f, 0f, 0f, 0f, 0f, 0f, 0f, 100f, 100f, "normal"
                 ));
             } else {
-                for (int i = 0; i < Math.min(readings.size(), limit > 0 ? limit : 200); i++) {
+                for (int i = 0; i < Math.min(readings.size(), limit > 0 ? limit : 2000); i++) {
                     SensorReading r = readings.get(i);
                     Float moisture = r.getMoisture() != null ? r.getMoisture() : 0f;
                     

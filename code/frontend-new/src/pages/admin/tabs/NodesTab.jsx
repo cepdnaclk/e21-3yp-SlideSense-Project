@@ -44,7 +44,6 @@ export default function NodesTab({
   dateRange,
   setDateRange
 }) {
-  const [tableDate, setTableDate] = useState(null);
 
   return (
     <section className="dashboard-stack">
@@ -100,7 +99,21 @@ export default function NodesTab({
             hideSearch={true}
           />
 
-          <AnalyticsCharts probe={selectedProbe} />
+          <AnalyticsCharts 
+            probe={selectedProbe} 
+            selectedDate={dateRange?.start ? new Date(dateRange.start) : undefined}
+            onDateChange={(date) => {
+              if (date) {
+                const start = new Date(date);
+                start.setHours(0, 0, 0, 0);
+                const end = new Date(date);
+                end.setHours(23, 59, 59, 999);
+                setDateRange({ start: start.toISOString(), end: end.toISOString() });
+              } else {
+                setDateRange({ start: '', end: '' });
+              }
+            }}
+          />
 
           <section className="card-grid card-grid--two">
             <CurrentStatusPanel probe={selectedProbe} />
@@ -110,8 +123,18 @@ export default function NodesTab({
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--text-light)', fontWeight: 600 }}>Filter Table:</span>
                 <DatePicker
-                  selected={tableDate}
-                  onChange={(date) => setTableDate(date)}
+                  selected={dateRange?.start ? new Date(dateRange.start) : null}
+                  onChange={(date) => {
+                    if (date) {
+                      const start = new Date(date);
+                      start.setHours(0, 0, 0, 0);
+                      const end = new Date(date);
+                      end.setHours(23, 59, 59, 999);
+                      setDateRange({ start: start.toISOString(), end: end.toISOString() });
+                    } else {
+                      setDateRange({ start: '', end: '' });
+                    }
+                  }}
                   isClearable={true}
                   placeholderText="Select a date"
                   className="table-date-picker"
@@ -142,17 +165,7 @@ export default function NodesTab({
                 <tbody>
                   {(() => {
                     const allHistory = selectedProbe?.history ?? [];
-                    const filteredHistory = tableDate 
-                      ? allHistory.filter(row => {
-                          if (!row.timestamp) return false;
-                          const rowDate = new Date(row.timestamp);
-                          return rowDate.getFullYear() === tableDate.getFullYear() &&
-                                 rowDate.getMonth() === tableDate.getMonth() &&
-                                 rowDate.getDate() === tableDate.getDate();
-                        })
-                      : allHistory;
-
-                    return filteredHistory.map((row) => (
+                    return allHistory.map((row) => (
                       <tr key={`${row.timestamp || row.label}-${row.rainfall}`}>
                       <td>{row.timestamp || row.label}</td>
                       <td>{row.rainfall}</td>
