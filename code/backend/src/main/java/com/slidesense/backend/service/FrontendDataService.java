@@ -6,8 +6,10 @@ import com.slidesense.backend.model.Probe;
 import com.slidesense.backend.model.SensorReading;
 import com.slidesense.backend.model.ProbeAccessGrant;
 import com.slidesense.backend.model.User;
+import com.slidesense.backend.model.RainfallReading;
 import com.slidesense.backend.repository.ProbeRepository;
 import com.slidesense.backend.repository.SensorReadingRepository;
+import com.slidesense.backend.repository.RainfallReadingRepository;
 import com.slidesense.backend.repository.UserRepository;
 import com.slidesense.backend.repository.ProbeAccessGrantRepository;
 import java.time.OffsetDateTime;
@@ -24,15 +26,18 @@ public class FrontendDataService {
 
     private final ProbeRepository probeRepository;
     private final SensorReadingRepository sensorReadingRepository;
+    private final RainfallReadingRepository rainfallReadingRepository;
     private final UserRepository userRepository;
     private final ProbeAccessGrantRepository probeAccessGrantRepository;
 
     public FrontendDataService(ProbeRepository probeRepository, 
                                SensorReadingRepository sensorReadingRepository,
+                               RainfallReadingRepository rainfallReadingRepository,
                                UserRepository userRepository,
                                ProbeAccessGrantRepository probeAccessGrantRepository) {
         this.probeRepository = probeRepository;
         this.sensorReadingRepository = sensorReadingRepository;
+        this.rainfallReadingRepository = rainfallReadingRepository;
         this.userRepository = userRepository;
         this.probeAccessGrantRepository = probeAccessGrantRepository;
     }
@@ -40,11 +45,15 @@ public class FrontendDataService {
     private List<FrontendReadingDTO> fetchReadingsForProbes(List<Probe> probes, OffsetDateTime startDate, OffsetDateTime endDate, int limit) {
         List<FrontendReadingDTO> result = new ArrayList<>();
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-        OffsetDateTime from = startDate != null ? startDate : now.minusDays(7);
+        OffsetDateTime from = startDate != null ? startDate : now.minusDays(60);
         OffsetDateTime to = endDate != null ? endDate : now;
 
         for (Probe probe : probes) {
             List<SensorReading> readings = sensorReadingRepository.findByProbe_IdAndRecordedAtBetweenOrderByRecordedAtDesc(
+                probe.getId(), from, to
+            );
+            
+            List<RainfallReading> rainReadings = rainfallReadingRepository.findByProbe_IdAndRecordedAtBetweenOrderByRecordedAtDesc(
                 probe.getId(), from, to
             );
             
@@ -53,16 +62,26 @@ public class FrontendDataService {
                 result.add(new FrontendReadingDTO(
                     probe.getProbeId(), probe.getLatitude(), probe.getLongitude(), "low",
                     probe.getInstalledAt().toInstant().toEpochMilli(),
-                    0f, 0f, 0f, 0f, 0f, 0f, 100f, 100f, "normal"
+                    0f, 0f, 0f, 0f, 0f, 0f, 0f, 100f, 100f, "normal"
                 ));
             } else {
                 for (int i = 0; i < Math.min(readings.size(), limit > 0 ? limit : 200); i++) {
                     SensorReading r = readings.get(i);
                     Float moisture = r.getMoisture() != null ? r.getMoisture() : 0f;
+                    
+                    // Match rain reading closely by timestamp
+                    Float rain = 0f;
+                    for (RainfallReading rr : rainReadings) {
+                        if (Math.abs(rr.getRecordedAt().toEpochSecond() - r.getRecordedAt().toEpochSecond()) < 300) {
+                            rain = rr.getRainfallMm() != null ? rr.getRainfallMm() : 0f;
+                            break;
+                        }
+                    }
+                    
                     result.add(new FrontendReadingDTO(
                         probe.getProbeId(), probe.getLatitude(), probe.getLongitude(), "low",
                         r.getRecordedAt().toInstant().toEpochMilli(),
-                        moisture, moisture, moisture, moisture,
+                        moisture, moisture, moisture, moisture, rain,
                         r.getTiltAngle() != null ? r.getTiltAngle() : 0f,
                         r.getVibrationMag() != null ? r.getVibrationMag() : 0f,
                         100f, 100f, 

@@ -10,6 +10,7 @@ public record FrontendReadingDTO(
     Float m2,
     Float m3,
     Float avg_moisture,
+    Float rain,
     Float tilt,
     Float vibration_mag,
     Float power,
