@@ -52,6 +52,6 @@ jobs:
         key: ${{ secrets.EC2_SSH_KEY }}
         script: |
           # Rename the uploaded jar to a standardized name (backend.jar)
-          mv /var/www/slidesense/*.jar /var/www/slidesense/backend.jar
+          mv -f /var/www/slidesense/*-SNAPSHOT.jar /var/www/slidesense/backend.jar
           # Restart the background service
           sudo systemctl restart slidesense-backend
