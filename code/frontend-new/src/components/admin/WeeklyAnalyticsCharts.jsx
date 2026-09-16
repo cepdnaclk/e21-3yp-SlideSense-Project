@@ -56,21 +56,31 @@ function WeeklyMetricLineChart({ probe, metric, selectedDate }) {
 			
 			let val = null;
 			if (readingsForDay.length > 0) {
-				const sum = readingsForDay.reduce((acc, curr) => acc + normalizeMetricValue(metric, curr[metric.key]), 0);
+				const sum = readingsForDay.reduce((acc, curr) => acc + (curr[metric.key] !== undefined ? Number(curr[metric.key]) : 0), 0);
 				val = sum / readingsForDay.length;
 			}
 			
 			return {
 				label: dayInfo.label,
-				value: val !== null ? Math.round(val) : null
+				value: val !== null ? Number(val.toFixed(2)) : null
 			};
 		});
 	}, [probe?.history, metric, selectedDate]);
 
+	const dynamicMax = useMemo(() => {
+		const maxSeriesValue = Math.max(...series.map((s) => s.value ?? 0));
+		if (metric.key === 'rainfall') {
+			return Math.max(1, Math.ceil(maxSeriesValue * 1.2)); // Minimum 1 for rainfall scale
+		} else if (metric.key === 'vibration') {
+			return Math.max(10, Math.ceil(maxSeriesValue * 1.2));
+		}
+		return metric.maxValue; // E.g. moisture scales to 100
+	}, [series, metric]);
+
 	const plotWidth = SVG_WIDTH - MARGIN.left - MARGIN.right;
 	const plotHeight = SVG_HEIGHT - MARGIN.top - MARGIN.bottom;
 	const pointGap = series.length > 1 ? plotWidth / (series.length - 1) : 0;
-	const chartMax = metric.maxValue;
+	const chartMax = dynamicMax;
 	const yTicks = getTickValues(chartMax);
 	const chartScale = plotHeight / chartMax;
 
@@ -130,7 +140,7 @@ function WeeklyMetricLineChart({ probe, metric, selectedDate }) {
 									strokeWidth="1"
 								/>
 								<text x={MARGIN.left - 8} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">
-									{Math.round(tick)}
+									{Number.isInteger(tick) ? tick : tick.toFixed(1)}
 								</text>
 							</g>
 						);
