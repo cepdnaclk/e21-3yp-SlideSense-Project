@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Tabs from '../../../components/common/Tabs';
 import Card from '../../../components/common/Card';
 import Table from '../../../components/common/Table';
@@ -43,6 +44,8 @@ export default function NodesTab({
   dateRange,
   setDateRange
 }) {
+  const [tableDate, setTableDate] = useState(null);
+
   return (
     <section className="dashboard-stack">
       <Tabs 
@@ -107,18 +110,10 @@ export default function NodesTab({
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--text-light)', fontWeight: 600 }}>Filter Table:</span>
                 <DatePicker
-                  selectsRange={true}
-                  startDate={dateRange?.start ? new Date(dateRange.start) : null}
-                  endDate={dateRange?.end ? new Date(dateRange.end) : null}
-                  onChange={(dates) => {
-                    const [start, end] = dates;
-                    setDateRange({
-                      start: start ? start.toISOString() : '',
-                      end: end ? end.toISOString() : ''
-                    });
-                  }}
+                  selected={tableDate}
+                  onChange={(date) => setTableDate(date)}
                   isClearable={true}
-                  placeholderText="Select date range"
+                  placeholderText="Select a date"
                   className="table-date-picker"
                 />
               </div>
@@ -145,14 +140,27 @@ export default function NodesTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {[...(selectedProbe?.history ?? [])].reverse().map((row) => (
-                    <tr key={`${row.timestamp || row.label}-${row.rainfall}`}>
+                  {(() => {
+                    const allHistory = selectedProbe?.history ?? [];
+                    const filteredHistory = tableDate 
+                      ? allHistory.filter(row => {
+                          if (!row.timestamp) return false;
+                          const rowDate = new Date(row.timestamp);
+                          return rowDate.getFullYear() === tableDate.getFullYear() &&
+                                 rowDate.getMonth() === tableDate.getMonth() &&
+                                 rowDate.getDate() === tableDate.getDate();
+                        })
+                      : allHistory;
+
+                    return filteredHistory.map((row) => (
+                      <tr key={`${row.timestamp || row.label}-${row.rainfall}`}>
                       <td>{row.timestamp || row.label}</td>
                       <td>{row.rainfall}</td>
                       <td>{row.moisture}</td>
                       <td>{row.vibration}</td>
                     </tr>
-                  ))}
+                    ));
+                  })()}
                 </tbody>
               </Table>
             </Card>
