@@ -47,7 +47,7 @@ class ProbeDataControllerTest {
     void getReadings_returnsReadings() throws Exception {
         FrontendReadingDTO reading = new FrontendReadingDTO(
                 "probe-1", 10.0, 20.0, "low", 1000L,
-                0f, 0f, 0f, 0f, 5f, 0f, 100f, 100f, "normal"
+                0f, 0f, 0f, 0f, 0f, 5f, 0f, 100f, 100f, "normal"
         );
 
         when(frontendDataService.fetchAllReadings(anyInt(), isNull(), any(), any())).thenReturn(List.of(reading));
@@ -64,7 +64,7 @@ class ProbeDataControllerTest {
     void getMyReadings_returnsMyReadings() throws Exception {
         FrontendReadingDTO reading = new FrontendReadingDTO(
                 "probe-2", 10.0, 20.0, "low", 1000L,
-                0f, 0f, 0f, 0f, 5f, 0f, 100f, 100f, "normal"
+                0f, 0f, 0f, 0f, 0f, 5f, 0f, 100f, 100f, "normal"
         );
 
         when(frontendDataService.fetchMyReadings(anyString(), anyInt(), isNull(), any(), any())).thenReturn(List.of(reading));

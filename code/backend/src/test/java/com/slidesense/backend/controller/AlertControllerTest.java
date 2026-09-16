@@ -43,11 +43,11 @@ class AlertControllerTest {
         // Arrange
         FrontendReadingDTO normalReading = new FrontendReadingDTO(
                 "device-1", 10.0, 20.0, "Low", 1718182400000L,
-                0.1f, 0.2f, 0.3f, 0.2f, 5.0f, 0.1f, 3.3f, -70.0f, "NORMAL"
+                0.1f, 0.2f, 0.3f, 0.2f, 0f, 5.0f, 0.1f, 3.3f, -70.0f, "NORMAL"
         );
         FrontendReadingDTO criticalReading = new FrontendReadingDTO(
                 "device-2", 11.0, 21.0, "High", 1718182400000L,
-                0.1f, 0.2f, 0.3f, 0.2f, 20.0f, 0.5f, 3.3f, -70.0f, "ALERT"
+                0.1f, 0.2f, 0.3f, 0.2f, 0f, 20.0f, 0.5f, 3.3f, -70.0f, "ALERT"
         );
 
         when(frontendDataService.fetchAllReadings(eq(200), any(), any(), any())).thenReturn(List.of(normalReading, criticalReading));
