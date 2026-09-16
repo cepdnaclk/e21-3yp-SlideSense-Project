@@ -1,16 +1,12 @@
 import { useMemo, useState, useEffect } from 'react';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 import { chartColors } from '../../shared/styles/colors';
 import { getAnalyticsConfig } from '../../services/api/dashboardService';
 
 const DEFAULT_METRICS = [
   { key: 'rainfall', label: 'Rainfall', unit: 'mm', color: chartColors[0], maxValue: 10 },
   { key: 'moisture', label: 'Moisture', unit: '%', color: chartColors[1], maxValue: 100 },
-];
-
-const DEFAULT_TIME_RANGES = [
-  { key: '1h', label: '1h', points: 12, labels: ['60m', '55m', '50m', '45m', '40m', '35m', '30m', '25m', '20m', '15m', '10m', '5m'] },
-  { key: '24h', label: '24h', points: 24, labels: ['24h', '23h', '22h', '21h', '20h', '19h', '18h', '17h', '16h', '15h', '14h', '13h', '12h', '11h', '10h', '9h', '8h', '7h', '6h', '5h', '4h', '3h', '2h', 'Now'] },
-  { key: '7d', label: '7days', points: 7, labels: ['D-6', 'D-5', 'D-4', 'D-3', 'D-2', 'D-1', 'Today'] },
 ];
 
 const SVG_WIDTH = 640;
@@ -23,148 +19,82 @@ function normalizeMetricValue(metric, value) {
 	if (!Number.isFinite(parsed)) {
 		return 0;
 	}
-
 	return Math.max(0, Math.min(metric.maxValue, parsed));
-}
-
-function resample(values, targetCount) {
-	if (targetCount <= 0) {
-		return [];
-	}
-
-	if (!values.length) {
-		return Array.from({ length: targetCount }, () => 0);
-	}
-
-	if (values.length === 1) {
-		return Array.from({ length: targetCount }, () => values[0]);
-	}
-
-	if (targetCount === values.length) {
-		return values;
-	}
-
-	return Array.from({ length: targetCount }, (_, index) => {
-		const position = (index / (targetCount - 1)) * (values.length - 1);
-		const lowerIndex = Math.floor(position);
-		const upperIndex = Math.ceil(position);
-
-		if (lowerIndex === upperIndex) {
-			return values[lowerIndex];
-		}
-
-		const ratio = position - lowerIndex;
-		return values[lowerIndex] + (values[upperIndex] - values[lowerIndex]) * ratio;
-	});
-}
-
-
-function buildSeries(history, metric, rangeKey, ranges) {
-	const range = (ranges || DEFAULT_TIME_RANGES).find((item) => item.key === rangeKey) ?? (ranges || DEFAULT_TIME_RANGES)[0];
-	const metricHistory = Array.isArray(history)
-		? history.map((point) => normalizeMetricValue(metric, point?.[metric.key]))
-		: [];
-	const source = metricHistory.length > 0 ? metricHistory : [];
-	const values = resample(source.slice(-Math.max(source.length, 2)), range.points);
-
-	return values.map((value, index) => ({
-		label: range.labels[index] ?? `P${index + 1}`,
-		value: Math.round(value),
-	}));
 }
 
 function getTickValues(maxValue) {
 	return Array.from({ length: GRID_STEPS + 1 }, (_, index) => maxValue - (maxValue / GRID_STEPS) * index);
 }
 
-function MetricBarChart({ probe, metric, timeRanges = DEFAULT_TIME_RANGES, dateRange }) {
-	const isCustomRange = Boolean(dateRange?.start || dateRange?.end);
-	const [selectedRange, setSelectedRange] = useState(timeRanges[1]?.key ?? timeRanges[0]?.key ?? '24h');
-	const hasHistoryData = Array.isArray(probe?.history)
-		&& probe.history.some((point) => Number.isFinite(Number(point?.[metric.key])));
+function MetricLineChart({ probe, metric, selectedDate }) {
+	const hasHistoryData = Array.isArray(probe?.history) && probe.history.length > 0;
 
 	const series = useMemo(() => {
-		if (isCustomRange && hasHistoryData) {
-			const source = probe.history;
-			const points = Math.min(source.length, 24);
-			const values = resample(source.map(p => normalizeMetricValue(metric, p?.[metric.key])), points);
+		if (!selectedDate) return [];
+
+		// Format to YYYY-MM-DD
+		const year = selectedDate.getFullYear();
+		const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
+		const day = String(selectedDate.getDate()).padStart(2, '0');
+		const dateStr = `${year}-${month}-${day}`;
+
+		const historyForDate = probe?.history?.filter(p => {
+			if (!p.timestamp && !p.label) return false;
+			const timeString = p.timestamp || p.label;
+			return timeString.startsWith(dateStr);
+		}) || [];
+
+		return Array.from({ length: 24 }, (_, hour) => {
+			const paddedHour = String(hour).padStart(2, '0');
+			const prefix = `${dateStr} ${paddedHour}:`;
+			// Grab all readings for this hour and average them, or just take the first one
+			const readings = historyForDate.filter(p => (p.timestamp || p.label).startsWith(prefix));
 			
-			const labelSource = source.map(p => {
-				const parts = String(p.timestamp || '').split(' ');
-				if (parts.length === 2) {
-					const dateParts = parts[0].split('-');
-					return `${dateParts[1] || ''}-${dateParts[2] || ''} ${parts[1]}`;
-				}
-				return p.timestamp || '';
-			});
-			
-			const labels = [];
-			for (let i = 0; i < points; i++) {
-				if (points === 1) {
-					labels.push(labelSource[0]);
-				} else if (points === labelSource.length) {
-					labels.push(labelSource[i]);
-				} else {
-					const position = (i / (points - 1)) * (labelSource.length - 1);
-					labels.push(labelSource[Math.round(position)]);
-				}
+			let val = null;
+			if (readings.length > 0) {
+				const sum = readings.reduce((acc, curr) => acc + normalizeMetricValue(metric, curr[metric.key]), 0);
+				val = sum / readings.length;
 			}
-
-			return values.map((value, index) => ({
-				label: labels[index] || `P${index+1}`,
-				value: Math.round(value)
-			}));
-		}
-
-		return buildSeries(probe?.history, metric, selectedRange, timeRanges);
-	}, [probe?.history, metric, selectedRange, timeRanges, isCustomRange, hasHistoryData]);
+			
+			return {
+				label: `${paddedHour}:00`,
+				value: val !== null ? Math.round(val) : null
+			};
+		});
+	}, [probe?.history, metric, selectedDate]);
 
 	const plotWidth = SVG_WIDTH - MARGIN.left - MARGIN.right;
 	const plotHeight = SVG_HEIGHT - MARGIN.top - MARGIN.bottom;
-	const barGap = 10;
-	const barWidth = Math.max(10, (plotWidth - barGap * (series.length - 1)) / series.length);
+	const pointGap = series.length > 1 ? plotWidth / (series.length - 1) : 0;
 	const chartMax = metric.maxValue;
 	const yTicks = getTickValues(chartMax);
 	const chartScale = plotHeight / chartMax;
 
+	const validPoints = series.map((entry, index) => {
+		if (entry.value === null) return null;
+		const x = MARGIN.left + index * pointGap;
+		const y = MARGIN.top + plotHeight - (entry.value * chartScale);
+		return `${x},${y}`;
+	}).filter(Boolean);
+
+	const polylinePoints = validPoints.join(' ');
+
 	return (
-		<article className="chart-card chart-card--bar">
+		<article className="chart-card chart-card--line" style={{ width: '100%' }}>
 			<div className="chart-card__header">
 				<div>
-					<span className="section-label">History</span>
+					<span className="section-label">Hourly History</span>
 					<h3>{metric.label}</h3>
 				</div>
 				<span className="chart-card__unit">{metric.unit}</span>
 			</div>
 
-			{isCustomRange ? (
-				<div className="chart-toggle-group">
-					<span style={{ padding: '0.4rem 1rem', fontSize: '0.9rem', color: 'var(--text-light)', background: '#f0f0f0', borderRadius: '4px' }}>
-						Custom Range Active
-					</span>
-				</div>
-			) : (
-				<div className="chart-toggle-group" role="tablist" aria-label={`${metric.label} time range`}>
-					{timeRanges.map((range) => (
-						<button
-							key={range.key}
-							type="button"
-							className={`chart-toggle ${selectedRange === range.key ? 'is-active' : ''}`}
-							onClick={() => setSelectedRange(range.key)}
-							role="tab"
-							aria-selected={selectedRange === range.key}
-						>
-							{range.label}
-						</button>
-					))}
-				</div>
-			)}
-
 			<svg
 				className="bar-chart-svg"
 				viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
+				style={{ width: '100%', height: 'auto', display: 'block' }}
 				role="img"
-				aria-label={`${metric.label} bar chart for ${selectedRange}`}
+				aria-label={`${metric.label} line chart`}
 			>
 				<rect x="0" y="0" width={SVG_WIDTH} height={SVG_HEIGHT} rx="14" fill="#f7f8f5" />
 				{!hasHistoryData && (
@@ -192,8 +122,10 @@ function MetricBarChart({ probe, metric, timeRanges = DEFAULT_TIME_RANGES, dateR
 									x2={SVG_WIDTH - MARGIN.right}
 									y2={y}
 									className={tick === 0 ? 'bar-chart-grid__line bar-chart-grid__line--base' : 'bar-chart-grid__line'}
+									stroke={tick === 0 ? '#cbd5e1' : '#e2e8f0'}
+									strokeWidth="1"
 								/>
-								<text x={MARGIN.left - 8} y={y + 4} textAnchor="end" className="bar-chart-axis__y-label">
+								<text x={MARGIN.left - 8} y={y + 4} textAnchor="end" fill="#94a3b8" fontSize="11">
 									{Math.round(tick)}
 								</text>
 							</g>
@@ -206,59 +138,84 @@ function MetricBarChart({ probe, metric, timeRanges = DEFAULT_TIME_RANGES, dateR
 					y1={MARGIN.top}
 					x2={MARGIN.left}
 					y2={MARGIN.top + plotHeight}
-					className="bar-chart-axis__line"
+					stroke="#cbd5e1"
+					strokeWidth="1"
 				/>
 				<line
 					x1={MARGIN.left}
 					y1={MARGIN.top + plotHeight}
 					x2={SVG_WIDTH - MARGIN.right}
 					y2={MARGIN.top + plotHeight}
-					className="bar-chart-axis__line"
+					stroke="#cbd5e1"
+					strokeWidth="1"
 				/>
 
 				<g className="bar-chart-x-grid">
 					{series.map((entry, index) => {
-						const x = MARGIN.left + index * (barWidth + barGap) + barWidth / 2;
+						const x = MARGIN.left + index * pointGap;
 						return (
 							<line
-								key={`grid-${metric.key}-${selectedRange}-${entry.label}`}
+								key={`grid-x-${index}`}
 								x1={x}
 								y1={MARGIN.top}
 								x2={x}
 								y2={MARGIN.top + plotHeight}
-								className="bar-chart-grid__vertical"
+								stroke="#f1f5f9"
+								strokeWidth="1"
 							/>
 						);
 					})}
 				</g>
 
-				<g className="bar-chart-bars">
-					{series.map((entry, index) => {
-						const barHeight = entry.value <= 0 ? 0 : Math.max(6, entry.value * chartScale);
-						const x = MARGIN.left + index * (barWidth + barGap);
-						const y = MARGIN.top + plotHeight - barHeight;
+				{/* The Continuous Line */}
+				{polylinePoints && (
+					<polyline
+						points={polylinePoints}
+						fill="none"
+						stroke={metric.color}
+						strokeWidth="3"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+				)}
 
+				{/* Data Points */}
+				<g className="line-chart-points">
+					{series.map((entry, index) => {
+						if (entry.value === null) return null;
+						const x = MARGIN.left + index * pointGap;
+						const y = MARGIN.top + plotHeight - (entry.value * chartScale);
 						return (
-							<g key={`${metric.key}-${selectedRange}-${entry.label}`}>
-								<rect
-									x={x}
-									y={y}
-									width={barWidth}
-									height={barHeight}
-									rx="3"
-									fill={metric.color}
-									className="bar-chart-bar"
-								/>
-								<text
-									x={x + barWidth / 2}
-									y={SVG_HEIGHT - 24}
-									textAnchor="middle"
-									transform={`rotate(-45 ${x + barWidth / 2} ${SVG_HEIGHT - 24})`}
-									className="bar-chart-axis__x-label"
-								>
-									{entry.label}
-								</text>
-							</g>
+							<circle
+								key={`point-${index}`}
+								cx={x}
+								cy={y}
+								r="4"
+								fill="#ffffff"
+								stroke={metric.color}
+								strokeWidth="2"
+							/>
+						);
+					})}
+				</g>
+
+				{/* X-Axis Labels (every 2 hours to avoid overlap) */}
+				<g className="bar-chart-labels">
+					{series.map((entry, index) => {
+						if (index % 2 !== 0) return null;
+						const x = MARGIN.left + index * pointGap;
+						return (
+							<text
+								key={`label-${index}`}
+								x={x}
+								y={SVG_HEIGHT - 20}
+								textAnchor="middle"
+								transform={`rotate(-45 ${x} ${SVG_HEIGHT - 20})`}
+								fill="#64748b"
+								fontSize="11"
+							>
+								{entry.label}
+							</text>
 						);
 					})}
 				</g>
@@ -267,7 +224,7 @@ function MetricBarChart({ probe, metric, timeRanges = DEFAULT_TIME_RANGES, dateR
 	);
 }
 
-export default function AnalyticsCharts({ probe, dateRange }) {
+export default function AnalyticsCharts({ probe, selectedDate: controlledDate, onDateChange }) {
 	if (!probe) {
 		return (
 			<section className="panel-card panel-card--analytics panel-card--empty">
@@ -277,13 +234,16 @@ export default function AnalyticsCharts({ probe, dateRange }) {
 						<h2 className="panel-card__title">No probe selected</h2>
 					</div>
 				</div>
-				<p className="empty-state">Select a probe to review rainfall and moisture history for 1h, 24h, and 7days.</p>
+				<p className="empty-state">Select a probe to review hourly history.</p>
 			</section>
 		);
 	}
 
 	const [metrics, setMetrics] = useState(DEFAULT_METRICS);
-	const [timeRanges, setTimeRanges] = useState(DEFAULT_TIME_RANGES);
+	const [internalDate, setInternalDate] = useState(new Date());
+	
+	const selectedDate = controlledDate !== undefined ? controlledDate : internalDate;
+	const setSelectedDate = onDateChange || setInternalDate;
 
 	useEffect(() => {
 		let active = true;
@@ -292,7 +252,6 @@ export default function AnalyticsCharts({ probe, dateRange }) {
 				const cfg = await getAnalyticsConfig();
 				if (!active) return;
 				setMetrics(cfg.metrics ?? DEFAULT_METRICS);
-				setTimeRanges(cfg.timeRanges ?? DEFAULT_TIME_RANGES);
 			} catch (e) {
 				// keep defaults
 			}
@@ -302,18 +261,53 @@ export default function AnalyticsCharts({ probe, dateRange }) {
 
 	return (
 		<section className="panel-card panel-card--analytics">
-			<div className="panel-card__title-row">
+			<div className="panel-card__title-row" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
 				<div>
-					<span className="section-label">Historical analytics</span>
-					<h2 className="panel-card__title">Rainfall and moisture history for {probe.id}</h2>
+					<span className="section-label">Daily Hourly Analytics</span>
+					<h2 className="panel-card__title">24-hour history for {probe.id}</h2>
+				</div>
+				
+				<div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f8f9fa', padding: '0.5rem 1rem', borderRadius: '8px' }}>
+					<span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-light)' }}>Date:</span>
+					<DatePicker
+						selected={selectedDate}
+						onChange={(date) => setSelectedDate(date)}
+						dateFormat="MMM d, yyyy"
+						className="date-picker-single"
+						maxDate={new Date()}
+					/>
 				</div>
 			</div>
 
 			<div className="charts-grid">
 				{metrics.map((metric) => (
-					<MetricBarChart key={metric.key} metric={metric} probe={probe} timeRanges={timeRanges} dateRange={dateRange} />
+					<MetricLineChart 
+						key={metric.key} 
+						metric={metric} 
+						probe={probe} 
+						selectedDate={selectedDate}
+					/>
 				))}
 			</div>
+			
+			<style>{`
+				.date-picker-single {
+					padding: 0.5rem 0.75rem;
+					border-radius: 6px;
+					border: 1px solid var(--border);
+					font-size: 0.95rem;
+					width: 140px;
+					cursor: pointer;
+				}
+				.date-picker-single:focus {
+					outline: none;
+					border-color: var(--primary);
+					box-shadow: 0 0 0 2px rgba(0, 46, 107, 0.1);
+				}
+				.react-datepicker-wrapper {
+					margin: 0;
+				}
+			`}</style>
 		</section>
 	);
 }

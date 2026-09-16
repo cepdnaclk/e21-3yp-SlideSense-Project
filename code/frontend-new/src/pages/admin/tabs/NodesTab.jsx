@@ -8,6 +8,8 @@ import ProbeDetailsPanel from '../../../components/admin/ProbeDetailsPanel';
 import AnalyticsCharts from '../../../components/admin/AnalyticsCharts';
 import NodeRegistrationForm from '../../../components/admin/NodeRegistrationForm';
 import { isProbeOffline } from '../../../shared/utils/probeUtils';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 
 const EditIcon = () => (
   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -95,29 +97,44 @@ export default function NodesTab({
             hideSearch={true}
           />
 
+          <AnalyticsCharts probe={selectedProbe} />
+
           <section className="card-grid card-grid--two">
             <CurrentStatusPanel probe={selectedProbe} />
             <Card className="historical-data-card">
               <span className="section-label">Selected probe history</span>
               <h2>{selectedProbe?.id ?? 'No probe selected'}</h2>
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <input 
-                  type="datetime-local" 
-                  title="Start Date"
-                  value={dateRange?.start || ''} 
-                  onChange={e => setDateRange(prev => ({ ...prev, start: e.target.value }))}
-                  style={{ padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '0.9rem' }}
+                <span style={{ fontSize: '0.9rem', color: 'var(--text-light)', fontWeight: 600 }}>Filter Table:</span>
+                <DatePicker
+                  selectsRange={true}
+                  startDate={dateRange?.start ? new Date(dateRange.start) : null}
+                  endDate={dateRange?.end ? new Date(dateRange.end) : null}
+                  onChange={(dates) => {
+                    const [start, end] = dates;
+                    setDateRange({
+                      start: start ? start.toISOString() : '',
+                      end: end ? end.toISOString() : ''
+                    });
+                  }}
+                  isClearable={true}
+                  placeholderText="Select date range"
+                  className="table-date-picker"
                 />
-                <span style={{ fontSize: '0.9rem', color: 'var(--text-light)' }}>to</span>
-                <input 
-                  type="datetime-local" 
-                  title="End Date"
-                  value={dateRange?.end || ''} 
-                  onChange={e => setDateRange(prev => ({ ...prev, end: e.target.value }))}
-                  style={{ padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '0.9rem' }}
-                />
-                <Button variant="outline" type="button" onClick={() => setDateRange({ start: '', end: '' })} style={{ padding: '0.4rem 0.8rem', fontSize: '0.9rem' }}>Clear Range</Button>
               </div>
+              <style>{`
+                .table-date-picker {
+                  padding: 0.4rem 0.6rem;
+                  border-radius: 4px;
+                  border: 1px solid var(--border);
+                  font-size: 0.9rem;
+                  width: 220px;
+                }
+                .table-date-picker:focus {
+                  outline: none;
+                  border-color: var(--primary);
+                }
+              `}</style>
               <Table style={{ maxHeight: '300px', overflowY: 'auto' }}>
                 <thead>
                   <tr>
@@ -146,7 +163,6 @@ export default function NodesTab({
               onRemoveProbe={confirmRemoveProbe}
             />
           </section>
-          <AnalyticsCharts probe={selectedProbe} dateRange={dateRange} />
         </div>
       ) : (
         <div className="dashboard-stack">

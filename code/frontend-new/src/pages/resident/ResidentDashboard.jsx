@@ -4,7 +4,8 @@ import Button from '../../components/common/Button';
 import Tabs from '../../components/common/Tabs';
 import LogoutButton from '../../components/common/LogoutButton';
 import RoleLayout from '../../layouts/RoleLayout';
-import HistoricalLineChart from '../../components/dashboard/HistoricalLineChart';
+import AnalyticsCharts from '../../components/admin/AnalyticsCharts';
+import WeeklyAnalyticsCharts from '../../components/admin/WeeklyAnalyticsCharts';
 import { useProbeNetwork } from '../../shared/hooks/useProbeNetwork';
 import { normalizeRiskLevel } from '../../shared/utils/riskUtils';
 
@@ -37,6 +38,16 @@ function getSnapshot(probes, highRiskProbes, t) {
 
 function AlertIcon({ kind }) {
   return <span className={`weather-icon weather-icon--${kind}`} aria-hidden="true" />;
+}
+
+function ProbeCharts({ probe, t }) {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '2rem' }}>
+      <AnalyticsCharts probe={probe} selectedDate={selectedDate} onDateChange={setSelectedDate} />
+      <WeeklyAnalyticsCharts probe={probe} selectedDate={selectedDate} />
+    </div>
+  );
 }
 
 export default function ResidentDashboard({ onLogout }) {
@@ -195,15 +206,7 @@ export default function ResidentDashboard({ onLogout }) {
       </Card>
 
       {probes.map(probe => (
-        <Card key={`history-${probe.id}`} className="history-card">
-          <div className="panel-card__title-row">
-            <div>
-              <span className="section-label">{t.historicalTrends}</span>
-              <h2 className="panel-card__title">{t.recentDataFor} {probe.id}</h2>
-            </div>
-          </div>
-          <HistoricalLineChart probe={probe} />
-        </Card>
+        <ProbeCharts key={`history-${probe.id}`} probe={probe} t={t} />
       ))}
     </section>
   );

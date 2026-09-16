@@ -9,6 +9,8 @@ import ProbeMapView from '../../components/admin/ProbeMapView';
 import CurrentStatusPanel from '../../components/admin/CurrentStatusPanel';
 import AnalyticsCharts from '../../components/admin/AnalyticsCharts';
 import { useProbeNetwork } from '../../shared/hooks/useProbeNetwork';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 
 import { getResearcherDashboardData } from '../../services/api/dashboardService';
 
@@ -36,6 +38,8 @@ export default function ResearcherDashboard({ onLogout }) {
     selectProbe,
     handleSearchChange,
     handleSearchSubmit,
+    dateRange,
+    setDateRange,
   } = useProbeNetwork();
   const [tabs, setTabs] = useState(DEFAULT_TABS);
   const [timeRanges, setTimeRanges] = useState(DEFAULT_TIME_RANGES);
@@ -149,22 +153,6 @@ export default function ResearcherDashboard({ onLogout }) {
 
         {activeTab === 'analytics' ? (
           <section className="dashboard-stack">
-            <Card className="research-controls-card">
-              <span className="section-label">Time range selector</span>
-              <div className="range-picker">
-                {timeRanges.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`range-picker__button ${range === item.id ? 'is-active' : ''}`}
-                    onClick={() => setRange(item.id)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </Card>
-
             <AnalyticsCharts probe={selectedProbe} />
 
             <Card className="research-comparison-card">
@@ -225,8 +213,36 @@ export default function ResearcherDashboard({ onLogout }) {
 
               <Card className="research-export-card">
                 <span className="section-label">Data filters</span>
-                <p>Selected node: {selectedProbe?.id ?? 'none'}</p>
-                <p>Time range: {range}</p>
+                <p style={{ marginTop: '1rem', marginBottom: '0.5rem', fontWeight: 600 }}>Time range:</p>
+                <DatePicker
+                  selectsRange={true}
+                  startDate={dateRange?.start ? new Date(dateRange.start) : null}
+                  endDate={dateRange?.end ? new Date(dateRange.end) : null}
+                  onChange={(dates) => {
+                    const [start, end] = dates;
+                    setDateRange({
+                      start: start ? start.toISOString() : '',
+                      end: end ? end.toISOString() : ''
+                    });
+                  }}
+                  isClearable={true}
+                  placeholderText="Select export range"
+                  className="table-date-picker"
+                />
+                <style>{`
+                  .table-date-picker {
+                    padding: 0.4rem 0.6rem;
+                    border-radius: 4px;
+                    border: 1px solid var(--border);
+                    font-size: 0.9rem;
+                    width: 100%;
+                    margin-bottom: 1rem;
+                  }
+                  .table-date-picker:focus {
+                    outline: none;
+                    border-color: var(--primary);
+                  }
+                `}</style>
                 <p>Sensor type: rainfall / soil moisture / vibration</p>
               </Card>
 
